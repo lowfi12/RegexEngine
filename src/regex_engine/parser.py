@@ -31,12 +31,48 @@ def parse_node(r, indx):
     ch = r[indx]
     indx += 1
     if ch == ".":
-        return indx, "dot"
-    if ch == "(":
+        return parse_postfix(r, indx, "dot")
+    elif ch == "(":
         indx, node = parse_split(r, indx)
         if indx >= len(r) or r[indx] != ")":
             raise ValueError(f"Missing ')' for '(' at index position {start}")
-        return indx + 1, node
-    if ch in "*+?{}":
+        return parse_postfix(r, indx + 1, node)
+    elif ch in "*+{":
+        raise ValueError(f"Nothing to repeat: {ch!r} at index {start} ")
+    elif ch in "*+?{}":
         raise ValueError(f"{ch!r} not yet supported at {start}")
-    return indx, ch
+    return parse_postfix(r, indx, ch)
+
+
+def parse_postfix(r, indx, node):
+    if indx >= len(r) or r[indx] not in "*+{":
+        return indx, node
+    start = indx
+    ch = r[indx]
+    indx += 1
+    if ch == "*":
+        return indx, ("repeat", node, 0, float("inf"))
+    if ch == "+":
+        return indx, ("repeat", node, 1, float("inf"))
+    indx, rmin = parse_int(r, indx)
+    if rmin is None:
+        raise ValueError(f"Expected a number after '{{' at posotion {start}")
+    rmax = rmin
+    if indx < len(r) and r[indx] == ",":
+        indx, rmax = parse_int(r, indx + 1)
+        if rmax is None:
+            rmax = float("inf")
+    if indx >= len(r) or r[indx] != "}":
+        raise ValueError(f"Missing '}}' for '{{' at index position {start}")
+    if rmax < rmin:
+        raise ValueError(f"Min bigger than max in {start}")
+    return indx + 1, ("repeat", node, rmin, rmax)
+
+
+def parse_int(r, indx):
+    start = indx
+    while len(r) > indx and r[indx] in "1234567890":
+        indx += 1
+    if start == indx:
+        return indx, None
+    return indx, int(r[start:indx])
