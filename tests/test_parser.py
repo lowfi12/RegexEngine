@@ -78,10 +78,6 @@ def test_for_repeat_binds_tightest():
     assert parse("ab*") == ("cat", "a", ("repeat", "b", 0, float("inf")))
 
 
-def test_for_repeated_group():
-    assert parse("(ab)*") == ("repeat", ("cat", "a", "b"), 0, float("inf"))
-
-
 def test_for_nothing_to_repeat():
     with pytest.raises(ValueError):
         parse("*a")
@@ -114,3 +110,21 @@ def test_for_unclosed_brace_after_comma():
 
 def test_for_groups_that_repeat():
     assert parse("(ab)*") == ("repeat", ("cat", "a", "b"), 0, float("inf"))
+
+
+def test_for_question_mark():
+    assert parse("a?") == ("repeat", "a", 0, 1)
+
+
+def test_for_optional_group():
+    assert parse("(ab)?") == ("repeat", ("cat", "a", "b"), 0, 1)
+
+
+def test_for_doubledquestionmarks():
+    with pytest.raises(ValueError):
+        parse("a??")
+
+
+def test_for_nothingoptional():
+    with pytest.raises(ValueError):
+        parse("?a")

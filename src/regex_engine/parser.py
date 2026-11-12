@@ -37,15 +37,17 @@ def parse_node(r, indx):
         if indx >= len(r) or r[indx] != ")":
             raise ValueError(f"Missing ')' for '(' at index position {start}")
         return parse_postfix(r, indx + 1, node)
-    elif ch in "*+{":
+    elif ch in "*+?{":
         raise ValueError(f"Nothing to repeat: {ch!r} at index {start} ")
-    elif ch in "*+?{}":
+    elif (
+        ch in "*+?{}"
+    ):  # this is becoming reduntant but I cant be bothered to fix it rn
         raise ValueError(f"{ch!r} not yet supported at {start}")
     return parse_postfix(r, indx, ch)
 
 
 def parse_postfix(r, indx, node):
-    if indx >= len(r) or r[indx] not in "*+{":
+    if indx >= len(r) or r[indx] not in "*+?{":
         return indx, node
     start = indx
     ch = r[indx]
@@ -54,6 +56,8 @@ def parse_postfix(r, indx, node):
         return indx, ("repeat", node, 0, float("inf"))
     if ch == "+":
         return indx, ("repeat", node, 1, float("inf"))
+    if ch == "?":
+        return indx, ("repeat", node, 0, 1)
     indx, rmin = parse_int(r, indx)
     if rmin is None:
         raise ValueError(f"Expected a number after '{{' at posotion {start}")
