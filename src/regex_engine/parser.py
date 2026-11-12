@@ -1,10 +1,18 @@
+RE_REPEAT_LIMIT = 1000
 VALIDAFTERS = "\\.*+?{}()|[]^$"
+
+
+class ParseError(ValueError):
+    def __init__(self, message, position):
+        super().__init__(f"{message} at position {position}")
+        self.message = message
+        self.position = position
 
 
 def parse(r):
     indx, node = parse_split(r, 0)
     if indx != len(r):
-        raise ValueError(f"Parsing failed{r[indx]!r} at index position {indx}")
+        raise ParseError(f"Parsing error {r[indx]!r}", indx)
     return node
 
 
@@ -35,24 +43,24 @@ def parse_node(r, indx):
     indx += 1
     if ch == "\\":
         if indx >= len(r):
-            raise ValueError(f"NOthing to escape at index position{start}")
+            raise ParseError("Nothing to escape", start)
         esc = r[indx]
         if esc not in VALIDAFTERS:
-            raise ValueError(f"Invalid escape\\{esc} at index position {start}")
+            raise ParseError(f"Invalid escape\\{esc} ", start)
         return parse_postfix(r, indx + 1, esc)
     if ch == ".":
         return parse_postfix(r, indx, "dot")
     elif ch == "(":
         indx, node = parse_split(r, indx)
         if indx >= len(r) or r[indx] != ")":
-            raise ValueError(f"Missing ')' for '(' at index position {start}")
+            raise ParseError("Missing ')' for '('  ", start)
         return parse_postfix(r, indx + 1, node)
     elif ch in "*+?{":
-        raise ValueError(f"Nothing to repeat: {ch!r} at index {start} ")
+        raise ParseError(f"Nothing to repeat: {ch!r} ", start)
     elif (
         ch in "*+?{}"
     ):  # this is becoming reduntant but I cant be bothered to fix it rn
-        raise ValueError(f"{ch!r} not yet supported at {start}")
+        raise ParseError(f"{ch!r} Unexpected ", start)
     return parse_postfix(r, indx, ch)
 
 
@@ -70,16 +78,18 @@ def parse_postfix(r, indx, node):
         return indx, ("repeat", node, 0, 1)
     indx, rmin = parse_int(r, indx)
     if rmin is None:
-        raise ValueError(f"Expected a number after '{{' at posotion {start}")
+        raise ParseError("Expected a number after '{' ", start)
     rmax = rmin
     if indx < len(r) and r[indx] == ",":
         indx, rmax = parse_int(r, indx + 1)
         if rmax is None:
             rmax = float("inf")
     if indx >= len(r) or r[indx] != "}":
-        raise ValueError(f"Missing '}}' for '{{' at index position {start}")
+        raise ParseError("Missing '}' for '{' ", start)
     if rmax < rmin:
-        raise ValueError(f"Min bigger than max in {start}")
+        raise ParseError("Min bigger than max", start)
+    if rmin > RE_REPEAT_LIMIT or (rmax > RE_REPEAT_LIMIT and rmax != float("inf")):
+        raise ParseError("Repeat count higher {RE_REPEAT_LIMIT} ", start)
     return indx + 1, ("repeat", node, rmin, rmax)
 
 

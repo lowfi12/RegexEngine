@@ -1,6 +1,6 @@
 import pytest
 
-from regex_engine.parser import parse
+from regex_engine.parser import ParseError, parse
 
 
 def test_for_single_character():
@@ -158,3 +158,40 @@ def test_trailing_backslash():
 def test_unkown_esc():
     with pytest.raises(ValueError):
         parse(r"\d")
+
+
+def test_parse_errortip():
+    with pytest.raises(ParseError):
+        parse("ab)")
+
+
+def test_leftoverposition():
+    with pytest.raises(ParseError) as info:
+        parse("ab)")
+    assert info.value.position == 2
+
+
+def test_unclosed_group_position():
+    with pytest.raises(ParseError) as info:
+        parse("a(bc")
+    assert info.value.position == 1
+
+
+def test_bracepos():
+    with pytest.raises(ParseError) as info:
+        parse("ab{3,2}")
+        assert info.value.position == 2
+
+
+def testlimitallowed_repeat():  # i need to recheck this because idk if this is right
+    assert parse("a{1000}") == ("repeat", "a", 1000, 1000)
+
+
+def test_repeat_lim_min():
+    with pytest.raises(ParseError):
+        parse("a{1001}")
+
+
+def test_repeat_lim_max():
+    with pytest.raises(ParseError):
+        parse("a{1,1001}")
