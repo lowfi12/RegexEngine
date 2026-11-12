@@ -128,3 +128,33 @@ def test_for_doubledquestionmarks():
 def test_for_nothingoptional():
     with pytest.raises(ValueError):
         parse("?a")
+
+
+def test_after_dot():
+    assert parse(r"\.") == "."
+
+
+def test_after_star():
+    assert parse(r"a\*") == ("cat", "a", "*")
+
+
+def test_after_parenthesis():
+    assert parse(r"\(\)") == ("cat", "(", ")")
+
+
+def test_after_backslash():
+    assert parse(r"\\") == "\\"
+
+
+def test_after_then_repeated():
+    assert parse(r"\.*") == ("repeat", ".", 0, float("inf"))
+
+
+def test_trailing_backslash():
+    with pytest.raises(ValueError):
+        parse("a\\")
+
+
+def test_unkown_esc():
+    with pytest.raises(ValueError):
+        parse(r"\d")

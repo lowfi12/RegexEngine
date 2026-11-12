@@ -1,3 +1,6 @@
+VALIDAFTERS = "\\.*+?{}()|[]^$"
+
+
 def parse(r):
     indx, node = parse_split(r, 0)
     if indx != len(r):
@@ -30,6 +33,13 @@ def parse_node(r, indx):
     start = indx
     ch = r[indx]
     indx += 1
+    if ch == "\\":
+        if indx >= len(r):
+            raise ValueError(f"NOthing to escape at index position{start}")
+        esc = r[indx]
+        if esc not in VALIDAFTERS:
+            raise ValueError(f"Invalid escape\\{esc} at index position {start}")
+        return parse_postfix(r, indx + 1, esc)
     if ch == ".":
         return parse_postfix(r, indx, "dot")
     elif ch == "(":
