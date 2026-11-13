@@ -10,7 +10,10 @@ class ParseError(ValueError):
 
 
 def parse(r):
-    indx, node = parse_split(r, 0)
+    try:
+        indx, node = parse_split(r, 0)
+    except RecursionError:
+        raise ParseError("Recursion limit reached", 0) from None
     if indx != len(r):
         raise ParseError(f"Parsing error {r[indx]!r}", indx)
     return node
@@ -56,11 +59,9 @@ def parse_node(r, indx):
             raise ParseError("Missing ')' for '('  ", start)
         return parse_postfix(r, indx + 1, node)
     elif ch in "*+?{":
-        raise ParseError(f"Nothing to repeat: {ch!r} ", start)
-    elif (
-        ch in "*+?{}"
-    ):  # this is becoming reduntant but I cant be bothered to fix it rn
-        raise ParseError(f"{ch!r} Unexpected ", start)
+        raise ParseError(f"NOthing to  repeat: {ch!r}", start)
+    elif ch in "}[]^$":
+        raise ParseError(f"Unexpected {ch!r}", start)
     return parse_postfix(r, indx, ch)
 
 
@@ -89,7 +90,7 @@ def parse_postfix(r, indx, node):
     if rmax < rmin:
         raise ParseError("Min bigger than max", start)
     if rmin > RE_REPEAT_LIMIT or (rmax > RE_REPEAT_LIMIT and rmax != float("inf")):
-        raise ParseError("Repeat count higher {RE_REPEAT_LIMIT} ", start)
+        raise ParseError(f"Repeat count higher {RE_REPEAT_LIMIT} ", start)
     return indx + 1, ("repeat", node, rmin, rmax)
 
 
@@ -97,6 +98,8 @@ def parse_int(r, indx):
     start = indx
     while len(r) > indx and r[indx] in "1234567890":
         indx += 1
+    if indx - start > 4:
+        raise ParseError("Int too long", start)
     if start == indx:
         return indx, None
     return indx, int(r[start:indx])
