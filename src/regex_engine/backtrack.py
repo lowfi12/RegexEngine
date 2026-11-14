@@ -1,3 +1,4 @@
+from regex_engine.chars import char_matches
 from regex_engine.parser import RE_REPEAT_LIMIT, parse
 
 
@@ -5,11 +6,8 @@ def backtrackmatch(node, text, indx):
     match node:
         case None:
             yield indx
-        case "dot":
-            if indx < len(text):
-                yield indx + 1
         case str():
-            if indx < len(text) and text[indx] == node:
+            if indx < len(text) and char_matches(node, text[indx]):
                 yield indx + 1
         case ("cat", left, right):
             yield from backtrackmatch_cat(left, right, text, indx)
