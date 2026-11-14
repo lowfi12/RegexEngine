@@ -1,4 +1,4 @@
 def char_matches(node, ch):
     if node == "dot":
-        return True
+       return ch!="\n"
     return node == ch

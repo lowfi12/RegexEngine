@@ -29,6 +29,8 @@ CASES = [
     ("a.c", "ac", False),
     ("a.c", "abdc", False),
     ("...", "xy", False),
+    (".", "\n", False),
+    ("a.c", "a\nc", False),
     # alternation
     ("a|b", "a", True),
     ("a|b", "b", True),
