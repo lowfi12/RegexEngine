@@ -1,0 +1,166 @@
+import re
+
+import pytest
+
+from regex_engine.backtrack import fullmatch_backtrack
+
+ENGINES = {
+    "backtrack": fullmatch_backtrack,
+}
+
+CASES = [
+    # empty and literal match cases,
+    ("", "", True),
+    ("a", "a", True),
+    ("abc", "abc", True),
+    ("", "a", False),
+    ("a", "b", False),
+    ("a", "", False),
+    ("a", "aa", False),
+    ("abc", "abd", False),
+    ("abc", "xabc", False),
+    # dot
+    (".", "a", True),
+    (".", ".", True),
+    ("a.c", "a.c", True),
+    ("...", "xyz", True),
+    ("a.c", "abc", True),
+    (".", "", False),
+    ("a.c", "ac", False),
+    ("a.c", "abdc", False),
+    ("...", "xy", False),
+    # alternation
+    ("a|b", "a", True),
+    ("a|b", "b", True),
+    ("a|b", "c", False),
+    ("a|b", "ab", False),
+    ("ab|cd", "ab", True),
+    ("ab|cd", "cd", True),
+    ("ab|cd", "ad", False),
+    ("a|b|c", "c", True),
+    ("a|ab", "ab", True),
+    ("ab|a", "a", True),
+    ("a|", "", True),
+    ("a|", "a", True),
+    ("|a", "", True),
+    ("a||b", "", True),
+    # groups
+    ("(a)", "a", True),
+    ("((a))", "a", True),
+    ("()", "", True),
+    ("()", "a", False),
+    ("a(b|c)d", "abd", True),
+    ("a(b|c)d", "acd", True),
+    ("a(b|c)d", "aad", False),
+    ("(a|b)(c|d)", "bd", True),
+    ("(a|b)(c|d)", "bb", False),
+    ("(ab)(cd)", "abcd", True),
+    # star
+    ("a*", "", True),
+    ("a*", "a", True),
+    ("a*", "aaaa", True),
+    ("a*", "aab", False),
+    ("a*", "b", False),
+    ("a*b", "b", True),
+    ("a*b", "aaab", True),
+    ("a*b", "aaa", False),
+    ("ba*", "baaa", True),
+    ("a*a", "aaa", True),
+    ("a*a", "", False),
+    ("a*b*", "aabb", True),
+    ("a*b*", "ba", False),
+    (".*", "", True),
+    (".*", "anything", True),
+    (".*x", "abcx", True),
+    (".*x", "abc", False),
+    (".*x.*", "abxcd", True),
+    # plus
+    ("a+", "", False),
+    ("a+", "a", True),
+    ("a+", "aaa", True),
+    ("a+b", "b", False),
+    ("a+b", "aab", True),
+    ("a+a", "a", False),
+    ("a+a", "aa", True),
+    # question mark
+    ("a?", "", True),
+    ("a?", "a", True),
+    ("a?", "aa", False),
+    ("ab?c", "ac", True),
+    ("ab?c", "abc", True),
+    ("ab?c", "abbc", False),
+    ("a?a", "a", True),
+    ("a?a?a", "a", True),
+    # counted repetition
+    ("a{3}", "aaa", True),
+    ("a{3}", "aa", False),
+    ("a{3}", "aaaa", False),
+    ("a{0}", "", True),
+    ("a{0}b", "b", True),
+    ("a{2,3}", "a", False),
+    ("a{2,3}", "aa", True),
+    ("a{2,3}", "aaa", True),
+    ("a{2,3}", "aaaa", False),
+    ("a{2,}", "a", False),
+    ("a{2,}", "aaaaaa", True),
+    ("a{0,1}", "", True),
+    (".{3}", "abc", True),
+    ("(ab){2}", "abab", True),
+    ("(ab){2}", "ab", False),
+    ("(a|b){3}", "aba", True),
+    # repeated groups
+    ("(ab)*", "", True),
+    ("(ab)*", "ababab", True),
+    ("(ab)*", "aba", False),
+    ("(ab)+", "", False),
+    ("(a|b)*", "abbaab", True),
+    ("(a|b)*c", "abbac", True),
+    ("(a|b)*c", "abbad", False),
+    ("(a|bc)*", "abcbca", True),
+    ("(a|bc)*", "abcb", False),
+    ("()*", "", True),
+    ("(a*)*", "aaa", True),
+    ("(a*)*", "aab", False),
+    ("(a*)+", "", True),
+    ("(a?)*", "aa", True),
+    ("(a+)+", "aaaa", True),
+    ("(a+)+b", "aaaab", True),
+    ("(a+)+b", "aaaa", False),
+    # backtracking
+    ("(a|ab)(c|bcd)", "abcd", True),
+    ("(a|ab)c", "abc", True),
+    ("(ab|a)bc", "abc", True),
+    ("a*ab", "aaab", True),
+    ("(a*)(a*)a", "aaa", True),
+    ("(a|b)*abb", "babb", True),
+    ("(a|b)*abb", "abab", False),
+    # escapes
+    (r"\.", ".", True),
+    (r"\.", "a", False),
+    (r"a\.b", "a.b", True),
+    (r"a\.b", "axb", False),
+    (r"\*", "*", True),
+    (r"a\*", "aaa", False),
+    (r"\+", "+", True),
+    (r"\?", "?", True),
+    (r"\(a\)", "(a)", True),
+    (r"\(a\)", "a", False),
+    (r"a\|b", "a|b", True),
+    (r"a\|b", "a", False),
+    (r"\\", "\\", True),
+    (r"\[", "[", True),
+    (r"\{", "{", True),
+    (r"\.*", "...", True),
+    (r"\.*", "ab", False),
+]
+
+
+@pytest.mark.parametrize("engine", ENGINES.values(), ids=ENGINES.keys())
+@pytest.mark.parametrize("pattern, text, expected", CASES)
+def test_engine(engine, pattern, text, expected):
+    assert engine(pattern, text) == expected
+
+
+@pytest.mark.parametrize("pattern, text, expected", CASES)
+def test_cases(pattern, text, expected):
+    assert (re.fullmatch(pattern, text) is not None) == expected
