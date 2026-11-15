@@ -15,7 +15,7 @@ def extend(inner):
     return st.one_of(
         st.tuples(inner, inner).map(lambda p: p[0] + p[1]),
         st.tuples(inner, inner).map(lambda p: f"({p[0]}|{p[1]})"),
-                st.tuples(inner, quantifiers).map(lambda p: f"({p[0]}){p[1]}"),
+        st.tuples(inner, quantifiers).map(lambda p: f"({p[0]}){p[1]}"),
     )
 
 
