@@ -1,42 +1,74 @@
+import sys
+
 from regex_engine.chars import char_matches
+from regex_engine.errors import CatastrophicBacktracking, MatchError
 from regex_engine.parser import parse
 
-
-def naivematching(node, text, indx, cont):
-    match node:
-        case None:
-            return cont(indx)
-        case str():
-            if indx < len(text) and char_matches(node, text[indx]):
-                return cont(indx + 1)
-            return False
-        case ("cat", left, right):
-            return naivematching(
-                left, text, indx, lambda j: naivematching(right, text, j, cont)
-            )
-        case ("split", left, right):
-            return naivematching(left, text, indx, cont) or naivematching(
-                right, text, indx, cont
-            )
-        case ("repeat", sub, rmin, rmax):
-            return naivematch_repeat(sub, rmin, rmax, text, indx, cont, 0)
-        case _:
-            raise AssertionError(f"unkown node {node!r}")
+MAX_STEPS = 1_000_000
+RECURSION_LIMIT = 20_000
 
 
-def naivematch_repeat(sub, rmin, rmax, text, indx, cont, count):
-    if count < rmax:
+class NaiveMatcher:
+    def __init__(self, text, max_steps=MAX_STEPS):
+        self.text = text
+        self.max_steps = max_steps
+        self.steps = 0
 
-        def after_one(j):
-            if j == indx and count >= rmin:
+    def step(self):
+        self.steps += 1
+        if self.steps > self.max_steps:
+            raise CatastrophicBacktracking(f"Gave up after {self.max_steps} steps")
+
+    def match(self, node, indx, k):
+        self.step()
+        match node:
+            case None:
+                return k(indx)
+            case str():
+                if indx < len(self.text) and char_matches(node, self.text[indx]):
+                    return k(indx + 1)
                 return False
-            return naivematch_repeat(sub, rmin, rmax, text, j, cont, count + 1)
+            case ("cat", left, right):
+                return self.match(left, indx, lambda indx1: self.match(right, indx1, k))
+            case ("split", left, right):
+                if self.match(left, indx, k):
+                    return True
+                return self.match(right, indx, k)
+            case ("repeat", sub, rmin, rmax):
+                return self.match_repeat(sub, rmin, rmax, indx, 0, k)
+            case _:
+                raise AssertionError(f"unkown node {node!r}")
 
-        if naivematching(sub, text, indx, after_one):
-            return True
-    return count >= rmin and cont(indx)
+    def match_repeat(self, sub, rmin, rmax, indx, count, k):
+        self.step()
+        if count < rmax:
+
+            def afterone(indx1):
+                if indx1 == indx and count >= rmin:
+                    return False
+                return self.match_repeat(sub, rmin, rmax, indx1, count + 1, k)
+
+            if self.match(sub, indx, afterone):
+                return True
+        if count >= rmin:
+            return k(indx)
+        return False
 
 
-def fullmatch_naive(pattern, text):
+def naive_steps(pattern, text, max_steps=MAX_STEPS):
     node = parse(pattern)
-    return naivematching(node, text, 0, lambda j: j == len(text))
+    matcher = NaiveMatcher(text, max_steps)
+    old_limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(old_limit, RECURSION_LIMIT))
+    try:
+        matched = matcher.match(node, 0, lambda indx: indx == len(text))
+    except RecursionError:
+        raise MatchError("Text or pattern too long for naive eng") from None
+    finally:
+        sys.setrecursionlimit(old_limit)
+    return matched, matcher.steps
+
+
+def fullmatch_naive(pattern, text, max_steps=MAX_STEPS):
+    matched, _ = naive_steps(pattern, text, max_steps)
+    return matched
