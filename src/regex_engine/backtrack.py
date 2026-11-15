@@ -1,5 +1,5 @@
 from regex_engine.chars import char_matches
-from regex_engine.parser import RE_REPEAT_LIMIT, parse
+from regex_engine.parser import parse
 
 
 def backtrackmatch(node, text, indx):
@@ -30,21 +30,25 @@ def backtrackmatch_cat(left, right, text, indx):
 
 
 def backtrackmatch_repeat(sub, rmin, rmax, text, indx):
-    rmax = min(rmax, RE_REPEAT_LIMIT)
     output = []
+    seen = set()
     if rmin == 0:
         output.append(indx)
-    start = {indx}
-    for i in range(1, rmax + 1):
+        seen.add(indx)
+    current = {indx}
+    i = 0
+    while i < rmax and current:
+        i += 1
         found = set()
-        for indx1 in start:
+        for indx1 in current:
             for indx2 in backtrackmatch(sub, text, indx1):
                 found.add(indx2)
-                if i >= rmin:
-                    output.append(indx2)
-        if not found:
-            break
-        start = found
+        if i >= rmin:
+            if found <= seen:
+                break
+            output.extend(found - seen)
+            seen |= found
+        current = found
     yield from reversed(output)
 
 

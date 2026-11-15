@@ -128,6 +128,14 @@ CASES = [
     ("(a+)+", "aaaa", True),
     ("(a+)+b", "aaaab", True),
     ("(a+)+b", "aaaa", False),
+    # zerolength and long repetition
+    ("(a?){3}", "", True),
+    ("(a?){3}", "aaaa", False),
+    ("(|a)*b", "aab", True),
+    ("a*", "a" * 1001, True),
+    ("a{2,}", "a" * 1500, True),
+    ("(a|b)*", "ab" * 600, True),
+    ("(a*)*", "a" * 1200, True),
     # backtracking
     ("(a|ab)(c|bcd)", "abcd", True),
     ("(a|ab)c", "abc", True),
