@@ -4,6 +4,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from regex_engine.backtrack import fullmatch_backtrack
+from regex_engine.naive import fullmatch_naive
+from regex_engine.backtrack import fullmatch_backtrack
 
 atoms = st.sampled_from(["a", "b", ".", r"\.", ""])
 quantifiers = st.sampled_from(
@@ -28,3 +30,10 @@ texts = st.text(alphabet="ab.\n", max_size=8)
 def test_backtrack_re(pattern, text):
     expected = re.fullmatch(pattern, text) is not None
     assert fullmatch_backtrack(pattern, text) == expected
+
+
+@settings(max_examples=2000, deadline=None)
+@given(patterns, texts)
+def test_naive_agrees_with_re(pattern, text):
+    expected = re.fullmatch(pattern, text) is not None
+    assert fullmatch_naive(pattern, text) == expected
