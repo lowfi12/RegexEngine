@@ -5,7 +5,6 @@ from hypothesis import strategies as st
 
 from regex_engine.backtrack import fullmatch_backtrack
 from regex_engine.naive import fullmatch_naive
-from regex_engine.backtrack import fullmatch_backtrack
 
 atoms = st.sampled_from(["a", "b", ".", r"\.", ""])
 quantifiers = st.sampled_from(
