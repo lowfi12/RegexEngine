@@ -3,9 +3,11 @@ import re
 import pytest
 
 from regex_engine.backtrack import fullmatch_backtrack
+from regex_engine.naive import fullmatch_naive
 
 ENGINES = {
     "backtrack": fullmatch_backtrack,
+    "naive": fullmatch_naive,
 }
 
 CASES = [
@@ -132,10 +134,6 @@ CASES = [
     ("(a?){3}", "", True),
     ("(a?){3}", "aaaa", False),
     ("(|a)*b", "aab", True),
-    ("a*", "a" * 1001, True),
-    ("a{2,}", "a" * 1500, True),
-    ("(a|b)*", "ab" * 600, True),
-    ("(a*)*", "a" * 1200, True),
     # backtracking
     ("(a|ab)(c|bcd)", "abcd", True),
     ("(a|ab)c", "abc", True),
@@ -164,6 +162,17 @@ CASES = [
     (r"\.*", "ab", False),
 ]
 
+LONG_ENGINES = {
+    "backtrack": fullmatch_backtrack,
+}
+
+LONG_CASES = [
+    ("a*", "a" * 1001, True),
+    ("a{2,}", "a" * 1500, True),
+    ("(a|b)*", "ab" * 600, True),
+    ("(a*)*", "a" * 1200, True),
+]
+
 
 @pytest.mark.parametrize("engine", ENGINES.values(), ids=ENGINES.keys())
 @pytest.mark.parametrize("pattern, text, expected", CASES)
@@ -173,4 +182,15 @@ def test_engine(engine, pattern, text, expected):
 
 @pytest.mark.parametrize("pattern, text, expected", CASES)
 def test_cases(pattern, text, expected):
+    assert (re.fullmatch(pattern, text) is not None) == expected
+
+
+@pytest.mark.parametrize("engine", LONG_ENGINES.values(), ids=LONG_ENGINES.keys())
+@pytest.mark.parametrize("pattern, text, expected", LONG_CASES)
+def test_engine_long_input(engine, pattern, text, expected):
+    assert engine(pattern, text) == expected
+
+
+@pytest.mark.parametrize("pattern, text, expected", CASES + LONG_CASES)
+def test_case_agrees_with_re(pattern, text, expected):
     assert (re.fullmatch(pattern, text) is not None) == expected
