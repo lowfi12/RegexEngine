@@ -3,8 +3,10 @@ import re
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from regex_engine.backtrack import fullmatch_backtrack
+from regex_engine.backtrack import backtrackmatch, fullmatch_backtrack
+from regex_engine.desugar import desugar
 from regex_engine.naive import fullmatch_naive
+from regex_engine.parser import parse
 
 atoms = st.sampled_from(["a", "b", ".", r"\.", ""])
 quantifiers = st.sampled_from(
@@ -36,3 +38,18 @@ def test_backtrack_re(pattern, text):
 def test_naive_agrees_with_re(pattern, text):
     expected = re.fullmatch(pattern, text) is not None
     assert fullmatch_naive(pattern, text) == expected
+
+
+def fullmatch_desugared(pattern, text):
+    node = desugar(parse(pattern))
+    for indx in backtrackmatch(node, text, 0):
+        if indx == len(text):
+            return True
+    return False
+
+
+@settings(max_examples=2000, deadline=None)
+@given(patterns, texts)
+def test_desugar_keeps_meaning(pattern, text):
+    expected = re.fullmatch(pattern, text) is not None
+    assert fullmatch_desugared(pattern, text) == expected
