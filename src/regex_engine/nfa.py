@@ -1,3 +1,4 @@
+from regex_engine.chars import char_matches
 from regex_engine.desugar import INF, desugar
 from regex_engine.errors import MatchError
 from regex_engine.parser import parse
@@ -51,3 +52,42 @@ def compile_nfa(pattern, max_states=MAX_STATES):
     except RecursionError:
         raise MatchError("Pattern too long for NFA") from None
     return builder.edges, start, end
+
+
+def nfa_expand(edges, states):
+    seen = set(states)
+    stack = list(states)
+    steps = 0
+    while stack:
+        state = stack.pop()
+        steps += 1
+        for cond, dst in edges[state]:
+            if cond is None and dst not in seen:
+                seen.add(dst)
+                stack.append(dst)
+    return seen, steps
+
+
+def nfa_step(edges, states, ch):
+    found = set()
+    for state in states:
+        for cond, dst in edges[state]:
+            if cond is not None and char_matches(cond, ch):
+                found.add(dst)
+    return found
+
+
+def nfa_steps(pattern, text, max_states=MAX_STATES):
+    edges, start, end = compile_nfa(pattern, max_states)
+    current, steps = nfa_expand(edges, {start})
+    for ch in text:
+        current, count = nfa_expand(edges, nfa_step(edges, current, ch))
+        steps += count
+        if not current:
+            break
+    return end in current, steps
+
+
+def fullmatch_nfa(pattern, text):
+    matched, _ = nfa_steps(pattern, text)
+    return matched

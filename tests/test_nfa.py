@@ -1,7 +1,7 @@
 import pytest
 
 from regex_engine.errors import MatchError
-from regex_engine.nfa import NFABuilder, compile_nfa
+from regex_engine.nfa import NFABuilder, compile_nfa, nfa_steps
 
 GRAPHS = [
     ("a", [[("a", 1)], []]),
@@ -36,3 +36,19 @@ def test_undesugared_repeat_is_a_bug():
     end = builder.new_state()
     with pytest.raises(AssertionError):
         builder.build(("repeat", "a", 2, 3), start, end)
+
+
+def test_nested_plus_linearstate():
+    steps = []
+    for n in (10, 20, 30, 40):
+        matched, count = nfa_steps("(a+)+b", "a" * n)
+        assert matched is False
+        steps.append(count)
+    growth = [after - before for before, after in zip(steps, steps[1:])]
+    assert growth[0] == growth[1] == growth[2]
+
+
+def test_nested_plus_stays_small_on_long_input():
+    matched, count = nfa_steps("(a+)+b", "a" * 1000)
+    assert matched is False
+    assert count < 10 * 1000

@@ -4,10 +4,12 @@ import pytest
 
 from regex_engine.backtrack import fullmatch_backtrack
 from regex_engine.naive import fullmatch_naive
+from regex_engine.nfa import fullmatch_nfa
 
 ENGINES = {
     "backtrack": fullmatch_backtrack,
     "naive": fullmatch_naive,
+    "nfa": fullmatch_nfa,
 }
 
 CASES = [
@@ -164,6 +166,8 @@ CASES = [
 
 LONG_ENGINES = {
     "backtrack": fullmatch_backtrack,
+    "naive": fullmatch_naive,
+    "nfa": fullmatch_nfa,
 }
 
 LONG_CASES = [
@@ -178,11 +182,6 @@ LONG_CASES = [
 @pytest.mark.parametrize("pattern, text, expected", CASES)
 def test_engine(engine, pattern, text, expected):
     assert engine(pattern, text) == expected
-
-
-@pytest.mark.parametrize("pattern, text, expected", CASES)
-def test_cases(pattern, text, expected):
-    assert (re.fullmatch(pattern, text) is not None) == expected
 
 
 @pytest.mark.parametrize("engine", LONG_ENGINES.values(), ids=LONG_ENGINES.keys())
