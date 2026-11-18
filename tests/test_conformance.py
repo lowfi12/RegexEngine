@@ -3,6 +3,7 @@ import re
 import pytest
 
 from regex_engine.backtrack import fullmatch_backtrack
+from regex_engine.dfa import fullmatch_dfa
 from regex_engine.naive import fullmatch_naive
 from regex_engine.nfa import fullmatch_nfa
 
@@ -10,6 +11,7 @@ ENGINES = {
     "backtrack": fullmatch_backtrack,
     "naive": fullmatch_naive,
     "nfa": fullmatch_nfa,
+    "dfa": fullmatch_dfa,
 }
 
 CASES = [
@@ -168,6 +170,7 @@ LONG_ENGINES = {
     "backtrack": fullmatch_backtrack,
     "naive": fullmatch_naive,
     "nfa": fullmatch_nfa,
+    "dfa": fullmatch_dfa,
 }
 
 LONG_CASES = [

@@ -5,6 +5,7 @@ from hypothesis import strategies as st
 
 from regex_engine.backtrack import backtrackmatch, fullmatch_backtrack
 from regex_engine.desugar import desugar
+from regex_engine.dfa import fullmatch_dfa
 from regex_engine.naive import fullmatch_naive
 from regex_engine.nfa import fullmatch_nfa
 from regex_engine.parser import parse
@@ -61,3 +62,10 @@ def test_desugar_keeps_meaning(pattern, text):
 def test_nfa_agrees_with_re(pattern, text):
     expected = re.fullmatch(pattern, text) is not None
     assert fullmatch_nfa(pattern, text) == expected
+
+
+@settings(max_examples=2000, deadline=None)
+@given(patterns, texts)
+def test_dfa_agrees_with_re(pattern, text):
+    expected = re.fullmatch(pattern, text) is not None
+    assert fullmatch_dfa(pattern, text) == expected
