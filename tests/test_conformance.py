@@ -4,6 +4,7 @@ import pytest
 
 from regex_engine.backtrack import fullmatch_backtrack
 from regex_engine.dfa import fullmatch_dfa
+from regex_engine.errors import MatchError
 from regex_engine.naive import fullmatch_naive
 from regex_engine.nfa import fullmatch_nfa
 
@@ -164,16 +165,7 @@ CASES = [
     (r"\{", "{", True),
     (r"\.*", "...", True),
     (r"\.*", "ab", False),
-]
-
-LONG_ENGINES = {
-    "backtrack": fullmatch_backtrack,
-    "naive": fullmatch_naive,
-    "nfa": fullmatch_nfa,
-    "dfa": fullmatch_dfa,
-}
-
-LONG_CASES = [
+    # long input
     ("a*", "a" * 1001, True),
     ("a{2,}", "a" * 1500, True),
     ("(a|b)*", "ab" * 600, True),
@@ -187,12 +179,23 @@ def test_engine(engine, pattern, text, expected):
     assert engine(pattern, text) == expected
 
 
-@pytest.mark.parametrize("engine", LONG_ENGINES.values(), ids=LONG_ENGINES.keys())
-@pytest.mark.parametrize("pattern, text, expected", LONG_CASES)
-def test_engine_long_input(engine, pattern, text, expected):
-    assert engine(pattern, text) == expected
-
-
-@pytest.mark.parametrize("pattern, text, expected", CASES + LONG_CASES)
+@pytest.mark.parametrize("pattern, text, expected", CASES)
 def test_case_agrees_with_re(pattern, text, expected):
     assert (re.fullmatch(pattern, text) is not None) == expected
+
+
+DEEP_ENGINES = {
+    "backtrack": fullmatch_backtrack,
+    "nfa": fullmatch_nfa,
+    "dfa": fullmatch_dfa,
+}
+
+
+@pytest.mark.parametrize("engine", DEEP_ENGINES.values(), ids=DEEP_ENGINES.keys())
+def test_very_long_pattern_raises_match_error(engine):
+    with pytest.raises(MatchError):
+        engine("a" * 1500, "a" * 1500)
+
+
+def test_naive_handles_very_long_pattern():
+    assert fullmatch_naive("a" * 1500, "a" * 1500) is True

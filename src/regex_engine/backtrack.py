@@ -1,4 +1,5 @@
 from regex_engine.chars import char_matches
+from regex_engine.errors import MatchError
 from regex_engine.parser import parse
 
 
@@ -54,7 +55,10 @@ def backtrackmatch_repeat(sub, rmin, rmax, text, indx):
 
 def fullmatch_backtrack(pattern, text):
     node = parse(pattern)
-    for indx in backtrackmatch(node, text, 0):
-        if indx == len(text):
-            return True
+    try:
+        for indx in backtrackmatch(node, text, 0):
+            if indx == len(text):
+                return True
+    except RecursionError:
+        raise MatchError("Pattern too long for the backtracker") from None
     return False

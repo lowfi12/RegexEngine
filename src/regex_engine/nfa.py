@@ -43,12 +43,12 @@ class NFABuilder:
 
 
 def compile_nfa(pattern, max_states=MAX_STATES):
-    node = desugar(parse(pattern))
+    node = parse(pattern)
     builder = NFABuilder(max_states)
     start = builder.new_state()
     end = builder.new_state()
     try:
-        builder.build(node, start, end)
+        builder.build(desugar(node), start, end)
     except RecursionError:
         raise MatchError("Pattern too long for NFA") from None
     return builder.edges, start, end

@@ -9,6 +9,7 @@ CASES = [
     ("dot", "d", True),
     (".", ".", True),
     (".", "a", False),
+    ("dot", "\n", False),
 ]
 
 
