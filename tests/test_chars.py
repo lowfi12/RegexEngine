@@ -10,6 +10,10 @@ CASES = [
     (".", ".", True),
     (".", "a", False),
     ("dot", "\n", False),
+    (("class", (("a", "z"),), False), "q", True),
+    (("class", (("a", "z"),), False), "Q", False),
+    (("class", (("a", "z"),), True), "Q", True),
+    (("class", (("a", "z"),), True), "\n", True),
 ]
 
 

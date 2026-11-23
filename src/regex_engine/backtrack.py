@@ -7,7 +7,7 @@ def backtrackmatch(node, text, indx):
     match node:
         case None:
             yield indx
-        case str():
+        case str() | ("class", _, _):
             if indx < len(text) and char_matches(node, text[indx]):
                 yield indx + 1
         case ("cat", left, right):

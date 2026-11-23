@@ -10,7 +10,9 @@ from regex_engine.naive import fullmatch_naive
 from regex_engine.nfa import fullmatch_nfa
 from regex_engine.parser import parse
 
-atoms = st.sampled_from(["a", "b", ".", r"\.", ""])
+atoms = st.sampled_from(
+    ["a", "b", ".", r"\.", "", "[ab]", "[^a]", "[a-c]", r"\d", r"\w", r"\s", r"\W"]
+)
 quantifiers = st.sampled_from(
     ["*", "+", "?", "{0}", "{1}", "{2}", "{1,2}", "{0,3}", "{2,}"]
 )
@@ -25,7 +27,7 @@ def extend(inner):
 
 
 patterns = st.recursive(atoms, extend, max_leaves=6)
-texts = st.text(alphabet="ab.\n", max_size=8)
+texts = st.text(alphabet="ab.\n1 _", max_size=8)
 
 
 @settings(max_examples=2000, deadline=None)

@@ -24,7 +24,7 @@ class NaiveMatcher:
         match node:
             case None:
                 return k(indx)
-            case str():
+            case str() | ("class", _, _):
                 if indx < len(self.text) and char_matches(node, self.text[indx]):
                     return k(indx + 1)
                 return False

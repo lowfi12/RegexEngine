@@ -5,7 +5,7 @@ def desugar(node):
     match node:
         case None:
             return None
-        case str():
+        case str() | ("class", _, _):
             return node
         case ("cat", left, right):
             return ("cat", desugar(left), desugar(right))

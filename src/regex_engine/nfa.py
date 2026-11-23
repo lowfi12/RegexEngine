@@ -24,7 +24,7 @@ class NFABuilder:
         match node:
             case None:
                 self.link(start, None, end)
-            case str():
+            case str() | ("class", _, _):
                 self.link(start, node, end)
             case ("cat", left, right):
                 mid = self.new_state()
