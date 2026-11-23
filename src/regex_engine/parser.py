@@ -1,5 +1,9 @@
 RE_REPEAT_LIMIT = 1000
-VALIDAFTERS = "\\.*+?{}()|[]^$"
+VALIDAFTERS = "\\.*+?{}()|[]^$-"
+DIGIT = (("0", "9"),)
+WORD = (("0", "9"), ("A", "Z"), ("_", "_"), ("a", "z"))
+SPACE = (("\t", "\r"), (" ", " "))
+SHORTHANDS = {"d": DIGIT, "w": WORD, "s": SPACE}
 
 
 class ParseError(ValueError):
@@ -48,19 +52,24 @@ def parse_node(r, indx):
         if indx >= len(r):
             raise ParseError("Nothing to escape", start)
         esc = r[indx]
+        if esc.lower() in SHORTHANDS:
+            node = ("class", SHORTHANDS[esc.lower()], esc.isupper())
+            return parse_postfix(r, indx + 1, node)
         if esc not in VALIDAFTERS:
-            raise ParseError(f"Invalid escape\\{esc} ", start)
+            raise ParseError(f"Invalid escape \\{esc}", start)
         return parse_postfix(r, indx + 1, esc)
     if ch == ".":
         return parse_postfix(r, indx, "dot")
     elif ch == "(":
         indx, node = parse_split(r, indx)
         if indx >= len(r) or r[indx] != ")":
-            raise ParseError("Missing ')' for '('  ", start)
+            raise ParseError("Missing ')' for '('", start)
         return parse_postfix(r, indx + 1, node)
+    elif ch == "[":
+        return parse_class(r, indx, start)
     elif ch in "*+?{":
-        raise ParseError(f"NOthing to  repeat: {ch!r}", start)
-    elif ch in "}[]^$":
+        raise ParseError(f"Nothing to repeat: {ch!r}", start)
+    elif ch in "}]^$":
         raise ParseError(f"Unexpected {ch!r}", start)
     return parse_postfix(r, indx, ch)
 
@@ -103,3 +112,44 @@ def parse_int(r, indx):
     if start == indx:
         return indx, None
     return indx, int(r[start:indx])
+
+
+def parse_class(r, indx, start):
+    negated = False
+    if indx < len(r) and r[indx] == "^":
+        negated = True
+        indx += 1
+    ranges = []
+    while True:
+        if indx >= len(r):
+            raise ParseError("Missing ']' for '['", start)
+        if r[indx] == "]":
+            break
+        if r[indx] == "\\" and indx + 1 < len(r) and r[indx + 1] in SHORTHANDS:
+            ranges.extend(SHORTHANDS[r[indx + 1]])
+            indx += 2
+            continue
+        item = indx
+        indx, lo = parse_class_char(r, indx)
+        if indx + 1 < len(r) and r[indx] == "-" and r[indx + 1] != "]":
+            indx, hi = parse_class_char(r, indx + 1)
+            if hi < lo:
+                raise ParseError(f"Bad range {lo}-{hi}", item)
+            ranges.append((lo, hi))
+        else:
+            ranges.append((lo, lo))
+    if not ranges:
+        raise ParseError("Empty class", start)
+    return parse_postfix(r, indx + 1, ("class", tuple(ranges), negated))
+
+
+def parse_class_char(r, indx):
+    ch = r[indx]
+    if ch != "\\":
+        return indx + 1, ch
+    if indx + 1 >= len(r):
+        raise ParseError("Nothing to escape", indx)
+    esc = r[indx + 1]
+    if esc not in VALIDAFTERS:
+        raise ParseError(f"Invalid escape \\{esc} in class", indx)
+    return indx + 2, esc
