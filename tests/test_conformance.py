@@ -135,7 +135,7 @@ CASES = [
     ("(a+)+", "aaaa", True),
     ("(a+)+b", "aaaab", True),
     ("(a+)+b", "aaaa", False),
-    # zerolength and long repetition
+    # zero length
     ("(a?){3}", "", True),
     ("(a?){3}", "aaaa", False),
     ("(|a)*b", "aab", True),

@@ -37,7 +37,7 @@ class NaiveMatcher:
             case ("repeat", sub, rmin, rmax):
                 return self.match_repeat(sub, rmin, rmax, indx, 0, k)
             case _:
-                raise AssertionError(f"unkown node {node!r}")
+                raise AssertionError(f"unknown node {node!r}")
 
     def match_repeat(self, sub, rmin, rmax, indx, count, k):
         self.step()

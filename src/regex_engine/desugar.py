@@ -14,7 +14,7 @@ def desugar(node):
         case ("repeat", sub, rmin, rmax):
             return desugar_repeat(desugar(sub), rmin, rmax)
         case _:
-            raise AssertionError(f"unkown node {node!r}")
+            raise AssertionError(f"unknown node {node!r}")
 
 
 def desugar_repeat(sub, rmin, rmax):

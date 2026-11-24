@@ -19,7 +19,7 @@ def parse(r):
     except RecursionError:
         raise ParseError("Recursion limit reached", 0) from None
     if indx != len(r):
-        raise ParseError(f"Parsing error {r[indx]!r}", indx)
+        raise ParseError(f"Unmatched Error {r[indx]!r}", indx)
     return node
 
 
@@ -99,7 +99,7 @@ def parse_postfix(r, indx, node):
     if rmax < rmin:
         raise ParseError("Min bigger than max", start)
     if rmin > RE_REPEAT_LIMIT or (rmax > RE_REPEAT_LIMIT and rmax != float("inf")):
-        raise ParseError(f"Repeat count higher {RE_REPEAT_LIMIT} ", start)
+        raise ParseError(f"Repeat count higher than {RE_REPEAT_LIMIT} ", start)
     return indx + 1, ("repeat", node, rmin, rmax)
 
 

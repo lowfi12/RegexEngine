@@ -18,7 +18,7 @@ def backtrackmatch(node, text, indx):
         case ("repeat", sub, rmin, rmax):
             yield from backtrackmatch_repeat(sub, rmin, rmax, text, indx)
         case _:
-            raise AssertionError(f"unkown node {node!r}")
+            raise AssertionError(f"unknown node {node!r}")
 
 
 def backtrackmatch_cat(left, right, text, indx):

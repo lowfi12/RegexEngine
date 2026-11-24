@@ -32,7 +32,7 @@ texts = st.text(alphabet="ab.\n1 _", max_size=8)
 
 @settings(max_examples=2000, deadline=None)
 @given(patterns, texts)
-def test_backtrack_re(pattern, text):
+def test_backtrack_with_re(pattern, text):
     expected = re.fullmatch(pattern, text) is not None
     assert fullmatch_backtrack(pattern, text) == expected
 
