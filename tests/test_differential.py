@@ -12,6 +12,7 @@ from regex_engine.parser import parse
 
 atoms = st.sampled_from(
     ["a", "b", ".", r"\.", "", "[ab]", "[^a]", "[a-c]", r"\d", r"\w", r"\s", r"\W"]
+    + ["^", "$"]
 )
 quantifiers = st.sampled_from(
     ["*", "+", "?", "{0}", "{1}", "{2}", "{1,2}", "{0,3}", "{2,}"]

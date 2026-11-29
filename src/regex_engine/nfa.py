@@ -1,4 +1,4 @@
-from regex_engine.chars import char_matches
+from regex_engine.chars import at_anchor, char_matches
 from regex_engine.desugar import INF, desugar
 from regex_engine.errors import MatchError
 from regex_engine.parser import parse
@@ -24,7 +24,7 @@ class NFABuilder:
         match node:
             case None:
                 self.link(start, None, end)
-            case str() | ("class", _, _):
+            case str() | ("class", _, _) | ("anchor", _):
                 self.link(start, node, end)
             case ("cat", left, right):
                 mid = self.new_state()
@@ -54,7 +54,11 @@ def compile_nfa(pattern, max_states=MAX_STATES):
     return builder.edges, start, end
 
 
-def nfa_expand(edges, states):
+def is_anchor(cond):
+    return isinstance(cond, tuple) and cond[0] == "anchor"
+
+
+def nfa_expand(edges, states, text, indx):
     seen = set(states)
     stack = list(states)
     steps = 0
@@ -62,7 +66,9 @@ def nfa_expand(edges, states):
         state = stack.pop()
         steps += 1
         for cond, dst in edges[state]:
-            if cond is None and dst not in seen:
+            if dst in seen:
+                continue
+            if cond is None or (is_anchor(cond) and at_anchor(cond[1], text, indx)):
                 seen.add(dst)
                 stack.append(dst)
     return seen, steps
@@ -72,16 +78,23 @@ def nfa_step(edges, states, ch):
     found = set()
     for state in states:
         for cond, dst in edges[state]:
-            if cond is not None and char_matches(cond, ch):
+            if cond is None or is_anchor(cond):
+                continue
+            if char_matches(cond, ch):
                 found.add(dst)
     return found
 
 
-def nfa_steps(pattern, text, max_states=MAX_STATES):
+def nfa_steps(pattern, text, max_states=MAX_STATES, search=False):
     edges, start, end = compile_nfa(pattern, max_states)
-    current, steps = nfa_expand(edges, {start})
-    for ch in text:
-        current, count = nfa_expand(edges, nfa_step(edges, current, ch))
+    current, steps = nfa_expand(edges, {start}, text, 0)
+    for indx, ch in enumerate(text):
+        if search and end in current:
+            return True, steps
+        moved = nfa_step(edges, current, ch)
+        if search:
+            moved.add(start)
+        current, count = nfa_expand(edges, moved, text, indx + 1)
         steps += count
         if not current:
             break
@@ -90,4 +103,9 @@ def nfa_steps(pattern, text, max_states=MAX_STATES):
 
 def fullmatch_nfa(pattern, text):
     matched, _ = nfa_steps(pattern, text)
+    return matched
+
+
+def search_nfa(pattern, text):
+    matched, _ = nfa_steps(pattern, text, search=True)
     return matched

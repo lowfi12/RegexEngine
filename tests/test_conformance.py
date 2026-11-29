@@ -2,11 +2,11 @@ import re
 
 import pytest
 
-from regex_engine.backtrack import fullmatch_backtrack
-from regex_engine.dfa import fullmatch_dfa
+from regex_engine.backtrack import fullmatch_backtrack, search_backtrack
+from regex_engine.dfa import fullmatch_dfa, search_dfa
 from regex_engine.errors import MatchError
-from regex_engine.naive import fullmatch_naive
-from regex_engine.nfa import fullmatch_nfa
+from regex_engine.naive import fullmatch_naive, search_naive
+from regex_engine.nfa import fullmatch_nfa, search_nfa
 
 ENGINES = {
     "backtrack": fullmatch_backtrack,
@@ -193,6 +193,13 @@ CASES = [
     ("a{2,}", "a" * 1500, True),
     ("(a|b)*", "ab" * 600, True),
     ("(a*)*", "a" * 1200, True),
+    # anchors
+    ("^a$", "a", True),
+    ("a$", "a\n", False),
+    ("a$\n", "a\n", True),
+    ("a^", "a", False),
+    ("(^a|b)+", "ab", True),
+    ("(^a|b)+", "ba", False),
 ]
 
 
@@ -222,3 +229,46 @@ def test_very_long_pattern_raises_match_error(engine):
 
 def test_naive_handles_very_long_pattern():
     assert fullmatch_naive("a" * 1500, "a" * 1500) is True
+
+
+SEARCHERS = {
+    "backtrack": search_backtrack,
+    "naive": search_naive,
+    "nfa": search_nfa,
+    "dfa": search_dfa,
+}
+
+SEARCH_CASES = [
+    ("ab", "xaby", True),
+    ("ab", "xayb", False),
+    ("", "", True),
+    ("", "abc", True),
+    ("a+", "bbbab", True),
+    ("^a", "ab", True),
+    ("^a", "ba", False),
+    ("a$", "ba", True),
+    ("a$", "ab", False),
+    ("a$", "ba\n", True),
+    ("a$", "ba\n\n", False),
+    ("^$", "", True),
+    ("^$", "\n", True),
+    ("^ab$", "xab", False),
+    (r"\d+", "abc 2026", True),
+    (r"\d+", "abc", False),
+    ("[^a]", "aaa", False),
+    ("[^a]", "aab", True),
+    ("a.c", "xxa\ncxx", False),
+    ("(a|b)*c", "zzzc", True),
+    ("x*", "abc", True),
+]
+
+
+@pytest.mark.parametrize("engine", SEARCHERS.values(), ids=SEARCHERS.keys())
+@pytest.mark.parametrize("pattern, text, expected", SEARCH_CASES)
+def test_search(engine, pattern, text, expected):
+    assert engine(pattern, text) == expected
+
+
+@pytest.mark.parametrize("pattern, text, expected", SEARCH_CASES)
+def test_search_case_agrees_with_re(pattern, text, expected):
+    assert (re.search(pattern, text) is not None) == expected

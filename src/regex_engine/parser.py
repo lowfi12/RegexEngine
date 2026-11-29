@@ -69,7 +69,9 @@ def parse_node(r, indx):
         return parse_class(r, indx, start)
     elif ch in "*+?{":
         raise ParseError(f"Nothing to repeat: {ch!r}", start)
-    elif ch in "}]^$":
+    elif ch in "^$":
+        return indx, ("anchor", ch)
+    elif ch in "}]":
         raise ParseError(f"Unexpected {ch!r}", start)
     return parse_postfix(r, indx, ch)
 

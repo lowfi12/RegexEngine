@@ -1,6 +1,6 @@
 import sys
 
-from regex_engine.chars import char_matches
+from regex_engine.chars import at_anchor, char_matches
 from regex_engine.errors import CatastrophicBacktracking, MatchError
 from regex_engine.parser import parse
 
@@ -27,6 +27,10 @@ class NaiveMatcher:
             case str() | ("class", _, _):
                 if indx < len(self.text) and char_matches(node, self.text[indx]):
                     return k(indx + 1)
+                return False
+            case ("anchor", kind):
+                if at_anchor(kind, self.text, indx):
+                    return k(indx)
                 return False
             case ("cat", left, right):
                 return self.match(left, indx, lambda indx1: self.match(right, indx1, k))
@@ -55,13 +59,25 @@ class NaiveMatcher:
         return False
 
 
-def naive_steps(pattern, text, max_steps=MAX_STEPS):
+def naive_steps(pattern, text, max_steps=MAX_STEPS, search=False):
     node = parse(pattern)
     matcher = NaiveMatcher(text, max_steps)
+    if search:
+        starts = range(len(text) + 1)
+    else:
+        starts = [0]
     old_limit = sys.getrecursionlimit()
     sys.setrecursionlimit(max(old_limit, RECURSION_LIMIT))
     try:
-        matched = matcher.match(node, 0, lambda indx: indx == len(text))
+        matched = False
+        for start in starts:
+            if search:
+                found = matcher.match(node, start, lambda indx: True)
+            else:
+                found = matcher.match(node, start, lambda indx: indx == len(text))
+            if found:
+                matched = True
+                break
     except RecursionError:
         raise MatchError("Text or pattern too long for naive eng") from None
     finally:
@@ -71,4 +87,9 @@ def naive_steps(pattern, text, max_steps=MAX_STEPS):
 
 def fullmatch_naive(pattern, text, max_steps=MAX_STEPS):
     matched, _ = naive_steps(pattern, text, max_steps)
+    return matched
+
+
+def search_naive(pattern, text, max_steps=MAX_STEPS):
+    matched, _ = naive_steps(pattern, text, max_steps, search=True)
     return matched

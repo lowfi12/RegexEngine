@@ -1,4 +1,4 @@
-from regex_engine.chars import char_matches
+from regex_engine.chars import at_anchor, char_matches
 from regex_engine.errors import MatchError
 from regex_engine.parser import parse
 
@@ -10,6 +10,9 @@ def backtrackmatch(node, text, indx):
         case str() | ("class", _, _):
             if indx < len(text) and char_matches(node, text[indx]):
                 yield indx + 1
+        case ("anchor", kind):
+            if at_anchor(kind, text, indx):
+                yield indx
         case ("cat", left, right):
             yield from backtrackmatch_cat(left, right, text, indx)
         case ("split", left, right):
@@ -58,6 +61,17 @@ def fullmatch_backtrack(pattern, text):
     try:
         for indx in backtrackmatch(node, text, 0):
             if indx == len(text):
+                return True
+    except RecursionError:
+        raise MatchError("Pattern too long for the backtracker") from None
+    return False
+
+
+def search_backtrack(pattern, text):
+    node = parse(pattern)
+    try:
+        for start in range(len(text) + 1):
+            for _ in backtrackmatch(node, text, start):
                 return True
     except RecursionError:
         raise MatchError("Pattern too long for the backtracker") from None
