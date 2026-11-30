@@ -15,6 +15,7 @@ dev = [
     "pytest",
     "ruff",
     "hypothesis",
+    "matplotlib"
 ]
 
 [tool.setuptools.packages.find]
