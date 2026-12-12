@@ -2,7 +2,7 @@ import pytest
 
 from regex_engine.chars import char_matches
 from regex_engine.parser import parse
-from regex_engine.redos import atoms_overlap, nullable, shared_start
+from regex_engine.redos import atoms_overlap, nullable, shared_start, static_check
 
 
 @pytest.mark.parametrize(
@@ -75,3 +75,43 @@ def test_atoms_overlap_agrees_with_brute_force(a, b):
 )
 def test_shared_start(left, right, expected):
     assert shared_start(parse(left), parse(right)) == expected
+
+
+@pytest.mark.parametrize(
+    "pattern, kinds",
+    [
+        ("(a+)+", {"nested"}),
+        ("(a*)*", {"nested"}),
+        (r"(\w+\s?)*", {"nested"}),
+        ("(a+)+b", {"nested"}),
+        ("(x+x+)+y", {"nested", "adjacent"}),
+        ("(a|a)*", {"alternation"}),
+        ("(a|aa)*b", {"alternation"}),
+        (r"(\d|\w)+", {"alternation"}),
+        ("(a|b|a)*", {"alternation"}),
+        (".*(.*=.*)", {"adjacent"}),
+        ("a*a*", {"adjacent"}),
+        (r"\d+\s*\d+", {"adjacent"}),
+        ("(a+b)*", set()),
+        ("(xa+)+", set()),
+        ("((a|b)c)*", set()),
+        ("a+b+", set()),
+        (r"\d+\.\d+", set()),
+        ("[a-z]+@[a-z]+", set()),
+        ("(a|b)*", set()),
+        ("abc", set()),
+        ("^a{2,5}$", set()),
+    ],
+)
+def test_static_check(pattern, kinds):
+    found = static_check(parse(pattern))
+    assert {finding[0] for finding in found} == kinds
+
+
+def test_static_check_reports_the_shared_character():
+    (finding,) = static_check(parse("(a+)+b"))
+    kind, outer, inner, ch = finding
+    assert kind == "nested"
+    assert outer == ("repeat", ("repeat", "a", 1, float("inf")), 1, float("inf"))
+    assert inner == ("repeat", "a", 1, float("inf"))
+    assert ch == "a"
