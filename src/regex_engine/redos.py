@@ -1,6 +1,13 @@
+from itertools import islice
+
 from regex_engine.chars import char_matches
+from regex_engine.errors import MatchError
+from regex_engine.nfa import fullmatch_nfa
 
 LAST_CHAR = chr(0x10FFFF)
+PREFERRED = ["a", "0", " ", "_", "x"]
+MAX_PER_KIND = 5
+SUFFIXES = ["!", "a", "0", " ", "_", "=", "@", "\n", "\x00"]
 
 
 def nullable(node):
@@ -50,7 +57,7 @@ def edges(atom):
 
 
 def common_char(a, b):
-    for ch in edges(a) + edges(b):
+    for ch in PREFERRED + edges(a) + edges(b):
         if char_matches(a, ch) and char_matches(b, ch):
             return ch
     return None
@@ -105,7 +112,6 @@ def loops_at_end(node, tail_ok=True):
 
 
 def nested_loops(tree):
-    found = []
     for outer in subtrees(tree):
         if not unbounded(outer):
             continue
@@ -113,12 +119,10 @@ def nested_loops(tree):
         for inner in loops_at_end(body):
             ch = common_start(inner[1], body)
             if ch is not None:
-                found.append(("nested", outer, inner, ch))
-    return found
+                yield ("nested", outer, inner, ch)
 
 
 def overlapping_alternation(tree):
-    found = []
     for loop in subtrees(tree):
         if not unbounded(loop):
             continue
@@ -127,8 +131,7 @@ def overlapping_alternation(tree):
                 case ("split", left, right):
                     ch = common_start(left, right)
                     if ch is not None:
-                        found.append(("alternation", loop, node, ch))
-    return found
+                        yield ("alternation", loop, node, ch)
 
 
 def flatten(node):
@@ -151,7 +154,6 @@ def sequences(node):
 
 
 def adjacent_loops(tree):
-    found = []
     for parts in sequences(tree):
         for indx, first in enumerate(parts):
             if not unbounded(first):
@@ -160,11 +162,69 @@ def adjacent_loops(tree):
                 if unbounded(second):
                     ch = common_start(first[1], second[1])
                     if ch is not None:
-                        found.append(("adjacent", first, second, ch))
+                        yield ("adjacent", first, second, ch)
                 if not nullable(second):
                     break
-    return found
 
 
 def static_check(tree):
-    return nested_loops(tree) + overlapping_alternation(tree) + adjacent_loops(tree)
+    found = []
+    try:
+        for check in (nested_loops, overlapping_alternation, adjacent_loops):
+            found.extend(islice(check(tree), MAX_PER_KIND))
+    except RecursionError:
+        raise MatchError("Pattern too long for the ReDoS checker") from None
+    return found
+
+
+def any_char(atom):
+    for ch in PREFERRED + edges(atom):
+        if char_matches(atom, ch):
+            return ch
+    return None
+
+
+def shortest(node):
+    match node:
+        case None | ("anchor", _):
+            return ""
+        case ("cat", left, right):
+            return shortest(left) + shortest(right)
+        case ("split", left, right):
+            return min(shortest(left), shortest(right), key=len)
+        case ("repeat", sub, rmin, _):
+            return shortest(sub) * rmin
+    return any_char(node)
+
+
+def prefix_to(node, target):
+    if node is target:
+        return ""
+    match node:
+        case ("cat", left, right):
+            found = prefix_to(left, target)
+            if found is not None:
+                return found
+            found = prefix_to(right, target)
+            if found is not None:
+                return shortest(left) + found
+        case ("split", left, right):
+            found = prefix_to(left, target)
+            if found is not None:
+                return found
+            return prefix_to(right, target)
+        case ("repeat", sub, _, _):
+            return prefix_to(sub, target)
+    return None
+
+
+def attack(pattern, tree, finding):
+    _, loop, _, ch = finding
+    prefix = prefix_to(tree, loop)
+    for suffix in SUFFIXES:
+        if suffix == ch:
+            continue
+        texts = [prefix + ch * n + suffix for n in (1, 5, 10)]
+        if not any(fullmatch_nfa(pattern, text) for text in texts):
+            return prefix, ch, suffix
+    return None

@@ -1,8 +1,16 @@
 import pytest
 
 from regex_engine.chars import char_matches
+from regex_engine.errors import MatchError
+from regex_engine.naive import naive_steps
 from regex_engine.parser import parse
-from regex_engine.redos import atoms_overlap, nullable, shared_start, static_check
+from regex_engine.redos import (
+    atoms_overlap,
+    attack,
+    nullable,
+    shared_start,
+    static_check,
+)
 
 
 @pytest.mark.parametrize(
@@ -115,3 +123,44 @@ def test_static_check_reports_the_shared_character():
     assert outer == ("repeat", ("repeat", "a", 1, float("inf")), 1, float("inf"))
     assert inner == ("repeat", "a", 1, float("inf"))
     assert ch == "a"
+
+
+def test_static_check_caps_findings():
+    assert len(static_check(parse("a*" * 300))) == 5
+
+
+ATTACKS = [
+    ("(a+)+b", ("", "a", "!")),
+    ("^x(a+)+$", ("x", "a", "!")),
+    ("(a|aa)*b", ("", "a", "!")),
+    (r"(\w+\s?)*$", ("", "a", "!")),
+    (".*(.*=.*)", ("", "a", "!")),
+    (r"\d+\s*\d+$", ("", "0", "!")),
+]
+
+
+@pytest.mark.parametrize("pattern, expected", ATTACKS)
+def test_attack_parts(pattern, expected):
+    tree = parse(pattern)
+    finding = static_check(tree)[0]
+    assert attack(pattern, tree, finding) == expected
+
+
+@pytest.mark.parametrize("pattern", ["(a+)+b", "^x(a+)+$", r"(\w+\s?)*$"])
+def test_attack_makes_naive_engine_explode(pattern):
+    tree = parse(pattern)
+    prefix, pump, suffix = attack(pattern, tree, static_check(tree)[0])
+    _, small = naive_steps(pattern, prefix + pump * 10 + suffix)
+    _, big = naive_steps(pattern, prefix + pump * 14 + suffix)
+    assert big > 10 * small
+
+
+def test_static_check_long_pattern_raises_match_error():
+    with pytest.raises(MatchError):
+        static_check(parse("a" * 1500))
+
+def test_attack_gives_up_when_nothing_breaks_the_match():
+    pattern = "(.|\n)*"
+    tree = parse(pattern)
+    finding = ("adjacent", tree, tree, "a")
+    assert attack(pattern, tree, finding) is None
