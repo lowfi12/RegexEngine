@@ -1,13 +1,14 @@
 import re
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from regex_engine.backtrack import backtrackmatch, fullmatch_backtrack
+from regex_engine.backtrack import backtrackmatch, fullmatch_backtrack, search_backtrack
 from regex_engine.desugar import desugar
-from regex_engine.dfa import fullmatch_dfa
-from regex_engine.naive import fullmatch_naive
-from regex_engine.nfa import fullmatch_nfa
+from regex_engine.dfa import fullmatch_dfa, search_dfa
+from regex_engine.naive import fullmatch_naive, search_naive
+from regex_engine.nfa import fullmatch_nfa, search_nfa
 from regex_engine.parser import parse
 
 atoms = st.sampled_from(
@@ -72,3 +73,19 @@ def test_nfa_agrees_with_re(pattern, text):
 def test_dfa_agrees_with_re(pattern, text):
     expected = re.fullmatch(pattern, text) is not None
     assert fullmatch_dfa(pattern, text) == expected
+
+
+SEARCHERS = {
+    "backtrack": search_backtrack,
+    "naive": search_naive,
+    "nfa": search_nfa,
+    "dfa": search_dfa,
+}
+
+
+@pytest.mark.parametrize("engine", SEARCHERS.values(), ids=SEARCHERS.keys())
+@settings(max_examples=1000, deadline=None)
+@given(patterns, texts)
+def test_search_agrees_with_re(engine, pattern, text):
+    expected = re.search(pattern, text) is not None
+    assert engine(pattern, text) == expected
