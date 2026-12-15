@@ -1,8 +1,11 @@
+import math
 from itertools import islice
 
 from regex_engine.chars import char_matches
-from regex_engine.errors import MatchError
+from regex_engine.errors import CatastrophicBacktracking, MatchError
+from regex_engine.naive import naive_steps
 from regex_engine.nfa import fullmatch_nfa
+from regex_engine.parser import parse
 
 LAST_CHAR = chr(0x10FFFF)
 PREFERRED = ["a", "0", " ", "_", "x"]
@@ -228,3 +231,71 @@ def attack(pattern, tree, finding):
         if not any(fullmatch_nfa(pattern, text) for text in texts):
             return prefix, ch, suffix
     return None
+
+
+SIZES = [4, 8, 16, 32, 64, 128, 256]
+CHECK_STEPS = 2_000_000
+MAX_DEGREE = 5
+
+
+def count_steps(pattern, text, search):
+    try:
+        _, steps = naive_steps(pattern, text, CHECK_STEPS, search=search)
+    except CatastrophicBacktracking:
+        return None
+    return steps
+
+
+def measure(pattern, prefix, pump, suffix, search):
+    table = []
+    for n in SIZES:
+        steps = count_steps(pattern, prefix + pump * n + suffix, search)
+        table.append((n, steps))
+        if steps is None:
+            break
+    return table
+
+
+def growth(table):
+    degrees = []
+    for (n1, steps1), (n2, steps2) in zip(table, table[1:]):
+        if steps1 is None or steps2 is None:
+            break
+        degrees.append(math.log(steps2 / steps1) / math.log(n2 / n1))
+    return degrees
+
+
+def classify(table):
+    degrees = growth(table)
+    if len(degrees) < 2:
+        return "exponential", None
+    last = degrees[-1]
+    speeding_up = degrees[-1] - degrees[-2] > 1
+    if speeding_up or last > MAX_DEGREE:
+        return "exponential", None
+    if round(last) <= 1:
+        return "linear", 1
+    return "polynomial", round(last)
+
+
+def dynamic_check(pattern):
+    tree = parse(pattern)
+    results = []
+    tried = set()
+    for finding in static_check(tree):
+        parts = attack(pattern, tree, finding)
+        if parts is None or parts in tried:
+            continue
+        tried.add(parts)
+        for search in (False, True):
+            table = measure(pattern, *parts, search)
+            results.append(
+                {
+                    "kind": finding[0],
+                    "attack": parts,
+                    "search": search,
+                    "table": table,
+                    "verdict": classify(table),
+                }
+            )
+    return results

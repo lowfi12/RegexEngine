@@ -7,6 +7,8 @@ from regex_engine.parser import parse
 from regex_engine.redos import (
     atoms_overlap,
     attack,
+    classify,
+    dynamic_check,
     nullable,
     shared_start,
     static_check,
@@ -159,8 +161,51 @@ def test_static_check_long_pattern_raises_match_error():
     with pytest.raises(MatchError):
         static_check(parse("a" * 1500))
 
+
 def test_attack_gives_up_when_nothing_breaks_the_match():
     pattern = "(.|\n)*"
     tree = parse(pattern)
     finding = ("adjacent", tree, tree, "a")
     assert attack(pattern, tree, finding) is None
+
+
+EXPONENTIAL = [(4, 100), (8, 1_600), (16, 400_000), (32, None)]
+CUBIC = [(16, 1_000), (32, 8_000), (64, 64_000), (128, 512_000), (256, None)]
+QUADRATIC = [(16, 1_000), (32, 4_000), (64, 16_000), (128, 64_000)]
+LINEAR = [(16, 100), (32, 200), (64, 400), (128, 800)]
+
+
+@pytest.mark.parametrize(
+    "table, expected",
+    [
+        (EXPONENTIAL, ("exponential", None)),
+        (CUBIC, ("polynomial", 3)),
+        (QUADRATIC, ("polynomial", 2)),
+        (LINEAR, ("linear", 1)),
+        ([(4, None)], ("exponential", None)),
+    ],
+)
+def test_classify(table, expected):
+    assert classify(table) == expected
+
+
+def verdicts(pattern, search):
+    results = dynamic_check(pattern)
+    return {r["verdict"] for r in results if r["search"] == search}
+
+
+def test_dynamic_check_finds_exponential():
+    assert ("exponential", None) in verdicts("(a+)+b", search=False)
+
+
+def test_dynamic_check_finds_polynomial():
+    assert ("polynomial", 2) in verdicts(r"\d+\s*\d+$", search=False)
+    assert ("polynomial", 3) in verdicts(".*(.*=.*)", search=True)
+
+
+def test_dynamic_check_clears_false_alarm():
+    assert verdicts("(a|ab)*c", search=False) == {("linear", 1)}
+
+
+def test_dynamic_check_safe_pattern_has_nothing_to_run():
+    assert dynamic_check("[a-z]+@[a-z]+") == []
