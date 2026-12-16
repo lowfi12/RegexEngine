@@ -10,7 +10,9 @@ from regex_engine.redos import (
     classify,
     dynamic_check,
     nullable,
+    search_attack,
     shared_start,
+    single_loops,
     static_check,
 )
 
@@ -207,5 +209,35 @@ def test_dynamic_check_clears_false_alarm():
     assert verdicts("(a|ab)*c", search=False) == {("linear", 1)}
 
 
-def test_dynamic_check_safe_pattern_has_nothing_to_run():
-    assert dynamic_check("[a-z]+@[a-z]+") == []
+def test_dynamic_check_pattern_without_loops_has_nothing_to_run():
+    assert dynamic_check("abc") == []
+
+
+def test_single_loops_finds_every_unbounded_loop():
+    found = list(single_loops(parse("a*b+c?")))
+    assert [(kind, ch) for kind, _, _, ch in found] == [
+        ("single", "a"),
+        ("single", "b"),
+    ]
+
+
+def test_search_attack_makes_search_fail_everywhere():
+    pattern = r"^\s+|\s+$"
+    tree = parse(pattern)
+    finding = list(single_loops(tree))[1]
+    assert search_attack(pattern, tree, finding) == ("!", " ", "!")
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [r"\s+$", r"^\s+|\s+$", "[a-z]+@[a-z]+", r"\d+\.\d+", "(a|ab)*c"],
+)
+def test_dynamic_check_finds_quadratic_search(pattern):
+    assert verdicts(pattern, search=False) == {("linear", 1)}
+    assert ("polynomial", 2) in verdicts(pattern, search=True)
+
+
+@pytest.mark.parametrize("pattern", ["ab*c", "^a*c", "^[a-z]+$", "(a|b)*"])
+def test_dynamic_check_linear_in_both_modes(pattern):
+    assert verdicts(pattern, search=False) == {("linear", 1)}
+    assert verdicts(pattern, search=True) == {("linear", 1)}

@@ -4,7 +4,7 @@ from itertools import islice
 from regex_engine.chars import char_matches
 from regex_engine.errors import CatastrophicBacktracking, MatchError
 from regex_engine.naive import naive_steps
-from regex_engine.nfa import fullmatch_nfa
+from regex_engine.nfa import fullmatch_nfa, search_nfa
 from regex_engine.parser import parse
 
 LAST_CHAR = chr(0x10FFFF)
@@ -233,6 +233,41 @@ def attack(pattern, tree, finding):
     return None
 
 
+def search_attack(pattern, tree, finding):
+    _, loop, _, ch = finding
+    base = prefix_to(tree, loop)
+    prefixes = [base] + [extra + base for extra in SUFFIXES]
+    for prefix in prefixes:
+        for suffix in SUFFIXES:
+            if suffix == ch:
+                continue
+            texts = [prefix + ch * n + suffix for n in (1, 5, 10)]
+            if not any(search_nfa(pattern, text) for text in texts):
+                return prefix, ch, suffix
+    return None
+
+
+def single_loops(tree):
+    for loop in subtrees(tree):
+        if not unbounded(loop):
+            continue
+        atoms = first_atoms(loop[1])
+        if not atoms:
+            continue
+        ch = any_char(atoms[0])
+        if ch is not None:
+            yield ("single", loop, loop, ch)
+
+
+def candidates(tree):
+    found = static_check(tree)
+    try:
+        found.extend(islice(single_loops(tree), MAX_PER_KIND))
+    except RecursionError:
+        raise MatchError("Pattern too long for the ReDoS checker") from None
+    return found
+
+
 SIZES = [4, 8, 16, 32, 64, 128, 256]
 CHECK_STEPS = 2_000_000
 MAX_DEGREE = 5
@@ -282,12 +317,13 @@ def dynamic_check(pattern):
     tree = parse(pattern)
     results = []
     tried = set()
-    for finding in static_check(tree):
-        parts = attack(pattern, tree, finding)
-        if parts is None or parts in tried:
-            continue
-        tried.add(parts)
-        for search in (False, True):
+    for finding in candidates(tree):
+        full_parts = attack(pattern, tree, finding)
+        search_parts = search_attack(pattern, tree, finding) or full_parts
+        for search, parts in ((False, full_parts), (True, search_parts)):
+            if parts is None or (parts, search) in tried:
+                continue
+            tried.add((parts, search))
             table = measure(pattern, *parts, search)
             results.append(
                 {
