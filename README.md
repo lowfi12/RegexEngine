@@ -102,7 +102,12 @@ It also tries every loop on its own, since one loop is enough to be slow in sear
 
 The ^ above are specific to my laptop (Intel i5 processor), each run is a separate process that stops after 5 seconds, because once re gets stuck nothing in the program can stop it. To rerun it do: `python bench/redos_bench.py`, then `python bench/plot.py`.
 
-<img src="docs/img/overlapping_alt.png" width="49%"> <img src="docs/img/fibonacci_alt.png" width="49%"> <img src="docs/img/cloudflare.png" width="49%">
+<p align="center">
+  <img src="docs/img/overlapping_alt.png" width="49%"> <img src="docs/img/fibonacci_alt.png" width="49%">
+</p>
+<p align="center">
+  <img src="docs/img/cloudflare.png" width="49%">
+</p>
 
 The backtracking engine handles exponential patterns well but it times out on `.*(.*=.*)` at 500 characters, because the search starts over. Only NFA and DFA are safe to use on input you don't necessarily control.
 
