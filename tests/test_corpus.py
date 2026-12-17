@@ -3,10 +3,8 @@ import pytest
 from bench.corpus import CORPUS, labelled, run, scores
 from regex_engine.parser import parse
 
-# Raise these to what the detector reaches once the corpus is labelled,
-# so a change that makes it worse fails the tests.
-PRECISION_FLOOR = 0.0
-RECALL_FLOOR = 0.0
+PRECISION_FLOOR = 1.0
+RECALL_FLOOR = 1.0
 
 
 @pytest.mark.parametrize("pattern", [pattern for pattern, _, _ in CORPUS])

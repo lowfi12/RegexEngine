@@ -10,7 +10,8 @@ from regex_engine.parser import parse
 LAST_CHAR = chr(0x10FFFF)
 PREFERRED = ["a", "0", " ", "_", "x"]
 MAX_PER_KIND = 5
-SUFFIXES = ["!", "a", "0", " ", "_", "=", "@", "\n", "\x00"]
+SUFFIXES = ["!", "a", "0", " ", "_", "=", "@", "\n", "\x00", "/", ";", ")", "}", '"']
+ENDINGS = SUFFIXES + [suffix * 2 for suffix in SUFFIXES]
 
 
 def nullable(node):
@@ -156,18 +157,50 @@ def sequences(node):
                 yield from sequences(sub)
 
 
+def made_of(node, ch):
+    match node:
+        case None:
+            return True
+        case ("anchor", _):
+            return False
+        case ("cat", left, right):
+            return made_of(left, ch) and made_of(right, ch)
+        case ("split", left, right):
+            return made_of(left, ch) or made_of(right, ch)
+        case ("repeat", sub, rmin, _):
+            return rmin == 0 or made_of(sub, ch)
+    return char_matches(node, ch)
+
+
+def loop_takes(loop, ch):
+    return any(char_matches(atom, ch) for atom in first_atoms(loop[1]))
+
+
+def joining_char(first, second, between):
+    middle = "".join(shortest(part) for part in between)
+    if middle:
+        ch = middle[0]
+    else:
+        ch = common_start(first[1], second[1])
+    if ch is None or not loop_takes(first, ch) or not loop_takes(second, ch):
+        return None
+    if all(made_of(part, ch) for part in between):
+        return ch
+    return None
+
+
 def adjacent_loops(tree):
     for parts in sequences(tree):
         for indx, first in enumerate(parts):
             if not unbounded(first):
                 continue
+            between = []
             for second in parts[indx + 1 :]:
                 if unbounded(second):
-                    ch = common_start(first[1], second[1])
+                    ch = joining_char(first, second, between)
                     if ch is not None:
                         yield ("adjacent", first, second, ch)
-                if not nullable(second):
-                    break
+                between.append(second)
 
 
 def static_check(tree):
@@ -224,7 +257,7 @@ def prefix_to(node, target):
 def attack(pattern, tree, finding):
     _, loop, _, ch = finding
     prefix = prefix_to(tree, loop)
-    for suffix in SUFFIXES:
+    for suffix in ENDINGS:
         if suffix == ch:
             continue
         texts = [prefix + ch * n + suffix for n in (1, 5, 10)]
@@ -238,7 +271,7 @@ def search_attack(pattern, tree, finding):
     base = prefix_to(tree, loop)
     prefixes = [base] + [extra + base for extra in SUFFIXES]
     for prefix in prefixes:
-        for suffix in SUFFIXES:
+        for suffix in ENDINGS:
             if suffix == ch:
                 continue
             texts = [prefix + ch * n + suffix for n in (1, 5, 10)]

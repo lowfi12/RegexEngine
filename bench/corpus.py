@@ -1,51 +1,60 @@
 from regex_engine.cli import is_vulnerable
 from regex_engine.redos import dynamic_check
 
-# Each entry is (pattern, vulnerable, source).
-# vulnerable is True or False, or None while you haven't labelled it yet.
-# Label a pattern before you run this report on it, not after.
 CORPUS = [
-    (r".*.*=.*", None, ""),
-    (r"[+-]?(\d+)*\.\d+%?", None, ""),
-    (r'".*``.*``.*"', None, ""),
-    (r"(\{\s+)(\S+)(\s+[^}]+\s+\}\s)", None, ""),
-    (r"(\s*)((.+)(\s*)(=)(\s*))?(.+)(\()(.*)(\))(\s*)", None, ""),
-    (r"(\.\w+)(\s*=\s*)([^;]*)(\s*;)", None, ""),
-    (r"SmartWatch *\( *([^;]+) *; *([^;]+) *;", None, ""),
-    (r"; *([^;/]+) Build[/ ]Huawei(MT1-U06|[A-Z]+\d+[^\);]+)[^\);]*\)", None, ""),
+    (r".*.*=.*", True, "Cloudflare outage, July 2019 (group removed)"),
+    (r"[+-]?(\d+)*\.\d+%?", True, ""),
+    (r'".*``.*``.*"', True, ""),
+    (r"(\{\s+)(\S+)(\s+[^}]+\s+\}\s)", True, ""),
+    (r"(\s*)((.+)(\s*)(=)(\s*))?(.+)(\()(.*)(\))(\s*)", True, ""),
+    (r"(\.\w+)(\s*=\s*)([^;]*)(\s*;)", True, ""),
+    (r"SmartWatch *\( *([^;]+) *; *([^;]+) *;", True, "user agent rule, SmartWatch"),
+    (
+        r"; *([^;/]+) Build[/ ]Huawei(MT1-U06|[A-Z]+\d+[^\);]+)[^\);]*\)",
+        True,
+        "user agent rule, Huawei",
+    ),
     (
         r"(HbbTV)/[0-9]+\.[0-9]+\.[0-9]+ \([^;]*; *(LG)E *; *([^;]*) *;[^;]*;[^;]*;\)",
-        None,
-        "",
+        True,
+        "user agent rule, HbbTV and LG",
     ),
     (
         r"^([a-zA-Z0-9])(([\-.]|[_]+)?([a-zA-Z0-9]+))*(@){1}[a-z0-9]+[.]{1}(([a-z]{2,3})|([a-z]{2,3}[.]{1}[a-z]{2,3}))$",
-        None,
-        "",
+        True,
+        "OWASP ReDoS page, ReGexLib email validator",
     ),
-    (r"^(([a-z])+.)+[A-Z]([a-z])+$", None, ""),
-    (r"\s*[^=]+\s*=", None, ""),
-    (r"rgb\(\s*(.+)\s*\)", None, ""),
-    (r"^/([^/]+)-([^/]+)/?$", None, ""),
-    (r"^-?\d+$", None, ""),
-    (r"^[-a-zA-Z0-9_]+$", None, ""),
+    (
+        r"^(([a-z])+.)+[A-Z]([a-z])+$",
+        True,
+        "OWASP ReDoS page, Java class name validator",
+    ),
+    (r"\s*[^=]+\s*=", True, ""),
+    (r"rgb\(\s*(.+)\s*\)", True, ""),
+    (r"^/([^/]+)-([^/]+)/?$", True, ""),
+    (r"^-?\d+$", False, ""),
+    (r"^[-a-zA-Z0-9_]+$", False, ""),
     (
         r"^(0|25[0-5]|2[0-4][0-9]|1[0-9]?[0-9]?|[1-9][0-9]?)(\.(0|25[0-5]|2[0-4][0-9]|1[0-9]?[0-9]?|[1-9][0-9]?)){3}$",
-        None,
+        False,
         "",
     ),
-    (r"^\[[A-F0-9:.]+\]$", None, ""),
+    (r"^\[[A-F0-9:.]+\]$", False, ""),
     (
         r"^[-!#$%&'*+/=?^_`{}|~A-Za-z0-9]+(\.[-!#$%&'*+/=?^_`{}|~A-Za-z0-9]+)*$",
-        None,
+        False,
         "",
     ),
-    (r"^\d\d\d\d(-\d\d(-\d\d(T\d\d(:\d\d(:\d\d)?)?)?)?)?Z$", None, ""),
-    (r"^(ab)*$", None, ""),
-    (r"^[a-z]+$", None, ""),
-    (r"([/?#][^\s]*)?", None, ""),
-    (r"([^\s:@/]+(:[^\s:@/]*)?@)?", None, ""),
+    (r"^\d\d\d\d(-\d\d(-\d\d(T\d\d(:\d\d(:\d\d)?)?)?)?)?Z$", False, ""),
+    (r"^(ab)*$", False, ""),
+    (r"^[a-z]+$", False, ""),
+    (r"([/?#][^\s]*)?", False, ""),
+    (r"([^\s:@/]+(:[^\s:@/]*)?@)?", False, ""),
 ]
+##a lot of these ^^ are taken from SmartWatch and Huawei
+##also HbbTv and LG
+##email validation patterns as well from OWASP :3
+##java classnames form  OWASP asw
 
 
 def detected(pattern):

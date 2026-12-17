@@ -9,6 +9,7 @@ from regex_engine.redos import (
     attack,
     classify,
     dynamic_check,
+    made_of,
     nullable,
     search_attack,
     shared_start,
@@ -104,6 +105,9 @@ def test_shared_start(left, right, expected):
         (".*(.*=.*)", {"adjacent"}),
         ("a*a*", {"adjacent"}),
         (r"\d+\s*\d+", {"adjacent"}),
+        ('".*``.*``.*"', {"adjacent"}),
+        ("^/([^/]+)-([^/]+)/?$", {"adjacent"}),
+        ("[a-z]+-[0-9]+", set()),
         ("(a+b)*", set()),
         ("(xa+)+", set()),
         ("((a|b)c)*", set()),
@@ -118,6 +122,21 @@ def test_shared_start(left, right, expected):
 def test_static_check(pattern, kinds):
     found = static_check(parse(pattern))
     assert {finding[0] for finding in found} == kinds
+
+
+@pytest.mark.parametrize(
+    "pattern, ch, expected",
+    [
+        ("``", "`", True),
+        ("-", "-", True),
+        ("-", "a", False),
+        (r"\s*", "a", True),
+        ("(a|b)c", "a", False),
+        ("^", "a", False),
+    ],
+)
+def test_made_of(pattern, ch, expected):
+    assert made_of(parse(pattern), ch) == expected
 
 
 def test_static_check_reports_the_shared_character():
@@ -140,6 +159,7 @@ ATTACKS = [
     (r"(\w+\s?)*$", ("", "a", "!")),
     (".*(.*=.*)", ("", "a", "!")),
     (r"\d+\s*\d+$", ("", "0", "!")),
+    ("^/([^/]+)-([^/]+)/?$", ("/", "-", "//")),
 ]
 
 
